@@ -97,6 +97,21 @@ export FIKRA_BENCHMARK_DIR=$(pwd)/fikra-benchmark
 pytest -q
 ```
 
+## Published: 2x T4 kernels and benchmark
+
+The Turing (`sm_75`) implementation - custom Triton kernels, the executed Kaggle
+notebook, and the standalone CLI runner - is published separately:
+
+- [`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4) -
+  kernels, notebook, runner, method
+- Write-up: [fikraapi.co.ke/research/inkling-2-mini](https://fikraapi.co.ke/research/inkling-2-mini)
+
+Measured on 2x Tesla T4 at a 70 W cap: **41.0 tok/s** greedy decode
+(40.9 median, 21.2 ms/step), int8 dense vs fp16 within **+1.16%** perplexity at
+**98.1%** top-1 agreement, and DSpark speculative decoding token-identical to
+greedy but slower, because extra experts per verify block cost more than the
+accepted tokens save at that power cap.
+
 ## Phase 2 (planning)
 
 Train our own ~27B looped MoE from scratch at a fraction of the usual cost,
