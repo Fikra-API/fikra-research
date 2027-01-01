@@ -12,4 +12,7 @@ Each notebook must:
 - write raw results to `results/` as JSON, with the GPU name and driver
   version recorded
 
-Nothing here is written yet; the baselines land first.
+The published 2x T4 notebook lives in
+[`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4)
+and reproduces the 41.0 tok/s result. New notebooks land here as they are
+written.

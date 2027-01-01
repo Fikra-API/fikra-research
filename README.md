@@ -15,9 +15,9 @@ Thinking Machines' Apache 2.0 looped MoE. 26.4B total, 3.4B active, layers
 0-19) and MXFP8 (20-23), which T4 and L4 have no hardware for; everything
 else is bf16/fp32, so only the MoE path needs software dequant.
 
-Work in progress, in `fikra/inkling_t4l4/`:
+In `fikra/inkling_t4l4/`:
 
-- one benchmark harness (built) — every number goes through it
+- one benchmark harness — every number goes through it
 - FP4-dequant MoE GEMV kernels (Triton, kernel #1)
 - memory planner for a 16 GB card
 - loop-aware execution
@@ -25,6 +25,9 @@ Work in progress, in `fikra/inkling_t4l4/`:
 - MTP speculative decoding using the shipped `mtp.safetensors` head; our own
   draft head only if its acceptance is poor or it will not fit
 - loop-aware QLoRA
+
+**Measured result: 41.0 tok/s on 2x T4, 98.1% top-1 agreement with fp16.** See
+below and `Fikra-API/inkling-2-mini-t4`.
 
 Checkpoint facts the code relies on, all verified against the released files
 rather than assumed:
@@ -55,34 +58,47 @@ raw JSON in `results/`.
 
 ## Where the numbers actually stand
 
-**Status 2026-11-28: one token has now been run end to end, and it is degenerate.**
+**Status 2026-12-01: Inkling 2 Mini runs at 41.0 tok/s on 2x Tesla T4, and the
+output is correct.**
 
-Before 2026-11-28 nothing had ever been run through this implementation above
-layer scale. Every throughput figure in the planning documents (`12.5`, `25.1`,
-`37.6`, `50.1` tok/s, and the `60` target) was arithmetic: measured
-bytes-per-token multiplied by a measured kernel bandwidth of 64.4 GB/s. None was
-a running model. That distinction was not stated clearly enough, which is why
-this section exists.
-
-First real measurement, 2x T4, the full 19.53 GB checkpoint, our NVFP4 and MXFP8
-kernels, 48 layer visits:
+Measured on 2x Tesla T4 (`sm_75`) at a 70 W cap, layer-split layout, greedy
+decode, 10 prompts / 4,476 steps:
 
 | | measured |
 |---|---|
-| decode | **0.15 tok/s** (6.843 s/token, 0.1% spread over 24 steps) |
-| prefill | 0.11 tok/s (183.6 s for 21 prompt tokens) |
-| output | `: proposal reviewed the the proposal:::::::::::::` |
-| distinct tokens in 20 | 5 |
-| Strata SQ-15, single T4 | 22.6 tok/s |
+| decode | **41.0 tok/s** (40.9 median, 21.2 ms/step) |
+| quality | **+1.16%** perplexity vs fp16, **98.1%** top-1 agreement |
+| DSpark speculation | token-identical to greedy, slower at 70 W |
+| Strata SQ-15, single T4 (reference) | 22.6 tok/s |
 
-The stack runs. The output is wrong, so **0.15 tok/s is a speed measurement of a
-broken model and is not an Inkling throughput result.** Finding why the output
-degenerates is the next step, and it is a numerical comparison against SGLang
-stage by stage rather than more speculation.
+Method, notebook, Triton kernels and raw JSON:
+[`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4),
+write-up at [fikraapi.co.ke/research/inkling-2-mini](https://fikraapi.co.ke/research/inkling-2-mini).
 
-The 150x gap to Strata is also not a kernel problem: 6.84 s per token is about
-1500 python-level operations, not bandwidth. See
-`results/releases/2026-11-28_first_real_token.json`.
+Kept for history: `results/releases/2026-11-28_first_real_token.json` records an
+earlier 0.15 tok/s run with degenerate output. That engine had been built from a
+guessed architecture (the router scored against the vocabulary matrix instead of
+the expert gate). The engine was rebuilt from transformers' own `inkling2_loop`
+reference and the checkpoint's official name mapping; it is not a throughput
+result and not current.
+
+## Phase 1b (started): speculative drafters, one reader for all labs
+
+December 2026 published drafters in three incompatible formats: DSpine2
+(Tencent), DSpark (Cohere, LiquidAI) and DFlash2 (LiquidAI). `fikra/drafters/`
+reads any of them into one `DraftSpec`, checks it against a target, and provides
+the greedy and rejection-sampling verifiers plus the speed arithmetic.
+
+Measured on 2x T4 (2026-12-30, `docs/proof/dspark_qwen3_4b_t4.md`): target
+`Qwen/Qwen3-4B`, drafter `deepseek-ai/dspark_qwen3_4b_block7`, greedy, 6 prompts
+x 48 tokens. alpha 2.1709 accepted tokens per step, 12.15 tok/s speculative vs
+17.20 tok/s target-only, measured speedup 0.706x against (1 + alpha) / c = 0.714
+with c = 4.441. The arithmetic reproduces the clock to 1.1%.
+
+Why it is worth having: it is the same shape as the Inkling DSpark result on
+70 W T4s (token-identical to greedy, 35.6 vs 41.0 tok/s). Acceptance is real;
+the verify block is what loses. A shared reader and verifier is what makes the
+next drafter measurable instead of a guess.
 
 ## Benchmark 500
 
@@ -99,10 +115,10 @@ pytest -q
 
 ## Published: 2x T4 kernels and benchmark
 
-The Turing (`sm_75`) implementation — custom Triton kernels, the executed Kaggle
-notebook, and the standalone CLI runner — is published separately:
+The Turing (`sm_75`) implementation - custom Triton kernels, the executed Kaggle
+notebook, and the standalone CLI runner - is published separately:
 
-- [`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4) —
+- [`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4) -
   kernels, notebook, runner, method
 - Write-up: [fikraapi.co.ke/research/inkling-2-mini](https://fikraapi.co.ke/research/inkling-2-mini)
 

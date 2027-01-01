@@ -1,0 +1,116 @@
+{
+  "when": "2026-12-30",
+  "what": "DSpark drafter acceptance and decode speed on a real target: Qwen/Qwen3-4B + deepseek-ai/dspark_qwen3_4b_block7, Kaggle 2x Tesla T4",
+  "method": "DeepSeek's own DeepSpec codebase (MIT) at temperature 0 (greedy): generate_decoding_sample + forward_dspark_draft_block + build_dspark_proposal + verify_draft_tokens. 6 prompts x 48 tokens. Target-only timing on the same prompts in the same process, same cards.",
+  "hardware": {
+    "device": "Tesla T4",
+    "sm": "7.5",
+    "n_gpus": 2,
+    "vram_gb": 15.64,
+    "torch": "2.11.0+cu130",
+    "transformers": "5.10.2"
+  },
+  "checkpoints": {
+    "target": "Qwen/Qwen3-4B",
+    "draft": "deepseek-ai/dspark_qwen3_4b_block7",
+    "draft_params_m": 1393.1,
+    "block_size": 7,
+    "proposals": 7,
+    "target_layer_ids": [
+      1,
+      9,
+      17,
+      25,
+      33
+    ],
+    "num_target_layers": 36,
+    "markov_rank": 256,
+    "confidence_head": true
+  },
+  "measured": {
+    "alpha_mean_accepted_per_step": 2.1709,
+    "median_spec_tok_s": 12.15,
+    "median_target_only_tok_s": 17.2,
+    "measured_speedup": 0.706,
+    "verify_cost_c_measured": 4.441,
+    "arithmetic_speedup": 0.714,
+    "arithmetic_formula": "(1 + alpha) / c",
+    "per_prompt_spec": [
+      {
+        "prompt": "The committee reviewed the proposal...",
+        "verify_count": 17,
+        "accepted_per_step": 2.0588,
+        "tok_s": 8.07
+      },
+      {
+        "prompt": "Write a Python function that merges two sorted lists...",
+        "verify_count": 15,
+        "accepted_per_step": 2.2,
+        "tok_s": 12.54
+      },
+      {
+        "prompt": "A shop sells 3 pens for 45 shillings...",
+        "verify_count": 16,
+        "accepted_per_step": 2.1875,
+        "tok_s": 11.76
+      },
+      {
+        "prompt": "Summarise in three bullet points why quantization reduces...",
+        "verify_count": 19,
+        "accepted_per_step": 1.5789,
+        "tok_s": 9.92
+      },
+      {
+        "prompt": "The capital of France is",
+        "verify_count": 14,
+        "accepted_per_step": 2.5714,
+        "tok_s": 13.12
+      },
+      {
+        "prompt": "Given a list of integers, return the two indices...",
+        "verify_count": 14,
+        "accepted_per_step": 2.4286,
+        "tok_s": 13.05
+      }
+    ],
+    "per_prompt_target_only": [
+      {
+        "prompt": "The committee reviewed...",
+        "tok_s": 16.92
+      },
+      {
+        "prompt": "Write a Python function...",
+        "tok_s": 17.13
+      },
+      {
+        "prompt": "A shop sells 3 pens...",
+        "tok_s": 16.95
+      },
+      {
+        "prompt": "Summarise in three bullet points...",
+        "tok_s": 17.27
+      },
+      {
+        "prompt": "The capital of France is",
+        "tok_s": 17.3
+      },
+      {
+        "prompt": "Given a list of integers...",
+        "tok_s": 17.36
+      }
+    ]
+  },
+  "finding": "The arithmetic reproduces the clock: measured speedup 0.706 vs (1 + alpha)/c = 0.714, a 1.1% gap. On a 4B target on a 70 W T4, a 7-token DSpark block costs 4.44 target steps to verify and accepts 2.17 tokens per step, so speculative decoding is 0.71x, i.e. slower. The drafter is not the problem: acceptance is real. The verify block is.",
+  "caveats": [
+    "6 prompts x 48 tokens, greedy, one seed; alpha varies per prompt from 1.58 to 2.57",
+    "Draft model 1.39B + target 4.02B both resident on one T4; a larger target with a cheaper verify block changes c",
+    "c = 4.44 here because the draft forward is included in the measured step time; the arithmetic uses the same convention"
+  ],
+  "kernels": {
+    "t4": "lacesseapp/fikra-dspark-acceptance-t4",
+    "cpu": "lacesseapp/fikra-dspark-acceptance-cpu",
+    "cpu_alpha": 1.8063,
+    "note": "CPU alpha measured 1.8063 on 3 shorter prompts (24 tokens); T4 alpha 2.1709 on 6 longer prompts (48 tokens); the difference is the prompt set, not the device"
+  },
+  "schema_fix": "DSpark block_size == proposal count (DeepSpec: proposal_draft_tokens = int(block_size)); fixed in fikra/drafters/spec.py with deepseek-ai/dspark_qwen3_4b_block7 pinned as a fixture"
+}

@@ -4,14 +4,18 @@
 # you may not use this file except in compliance with the License.
 """Analytic decode budget
 
-THIS MODULE IS ARITHMETIC, NOT MEASUREMENT. Nothing here has been validated by a
-running model: no token had been run through this implementation when these
-projections were written. The one end-to-end measurement that exists (2x T4,
-2026-11-28) produced 0.15 tok/s with degenerate output, and it disagrees with
-every number below by two orders of magnitude because the realised bottleneck is
-python-level operation count, not the bandwidth this module models. Treat every
-figure as a target and check `results/releases/2026-11-28_first_real_token.json`
-before quoting one.
+THIS MODULE IS ARITHMETIC, NOT MEASUREMENT. It states the roofline the project
+must beat so a measured number can be checked against a calculation.
+
+Status 2026-12-01: Inkling 2 Mini runs end to end at **41.0 tok/s** on 2x Tesla
+T4 at a 70 W cap, 98.1% top-1 agreement with fp16. That is within 1% of the
+as-shipped roofline this module projects (41.3 tok/s), which confirms the model
+is bandwidth bound and the remaining headroom is the fused core (52.3) and
+better speculation acceptance (104.5).
+
+An earlier 0.15 tok/s run with degenerate output (2x T4, 2026-11-28,
+`results/releases/2026-11-28_first_real_token.json`) came from an engine built
+on a guessed architecture; it is history, not a result.
 
 Original docstring follows.
 

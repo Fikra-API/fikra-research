@@ -1,0 +1,65 @@
+{
+  "when": "2026-12-30",
+  "what": "DSpark drafter acceptance on a real target: Qwen/Qwen3-4B + deepseek-ai/dspark_qwen3_4b_block7",
+  "method": "DeepSeek's own DeepSpec codebase (MIT) at temperature 0 (greedy), 3 prompts x 24 tokens, target hidden states at layers [1,9,17,25,33], block 7, confidence head on, confidence_threshold 0.0. Measured on Kaggle CPU (see note): greedy acceptance is hardware independent; no tok/s claim from this run.",
+  "hardware": "Kaggle notebook, CPU only (GPU T4 x2 blocked by the December 2026 Kaggle scheduling incident)",
+  "environment": {
+    "transformers": "5.10.2",
+    "note": "DeepSpec's pinned version; Kaggle's newer transformers changed DynamicCache.crop() semantics to reject a positive argument and broke forward_dspark_draft_block"
+  },
+  "checkpoint": {
+    "target": "Qwen/Qwen3-4B",
+    "draft": "deepseek-ai/dspark_qwen3_4b_block7",
+    "draft_params_m": 1393.1,
+    "block_size": 7,
+    "num_target_layers": 36,
+    "target_layer_ids": [
+      1,
+      9,
+      17,
+      25,
+      33
+    ],
+    "markov_rank": 256,
+    "confidence_head": true
+  },
+  "measured": {
+    "alpha_mean_accepted_per_step": 1.8063,
+    "emitted_per_step_if_c_equals_1": 2.8063,
+    "per_prompt": [
+      {
+        "prompt_head": "The committee reviewed the proposal...",
+        "verify_count": 12,
+        "produced": 24,
+        "accepted_per_step": 1.25
+      },
+      {
+        "prompt_head": "The capital of France is",
+        "verify_count": 7,
+        "produced": 24,
+        "accepted_per_step": 2.7143
+      },
+      {
+        "prompt_head": "A shop sells 3 pens for 45 shillings...",
+        "verify_count": 11,
+        "produced": 24,
+        "accepted_per_step": 1.4545
+      }
+    ]
+  },
+  "arithmetic": {
+    "formula": "speedup = (1 + alpha) / (c + draft_cost)",
+    "break_even_c_with_free_draft": 2.8063,
+    "reading": "With alpha 1.81 and a 7-proposal block, a draft that costs nothing needs a verify step under 2.81x a target step to win. A 4B target on a T4 has c near 1.6-2.4 (Phase 1 measured 1.60-2.44 for Inkling k=1-3), so the margin is thin, which is what the Inkling DSpark result already showed (35.6 vs 41.0 tok/s)."
+  },
+  "schema_check": {
+    "spec_block_size": 7,
+    "spec_predicted_tokens_per_step": 7,
+    "note": "DeepSpec sets proposal_draft_tokens = int(block_size) for DSpark; the earlier block-1 rule was wrong and is fixed in fikra/drafters/spec.py (test: test_deepseek_released_dspark_config_reads_seven_proposals)"
+  },
+  "caveats": [
+    "CPU run: alpha only, no throughput claim",
+    "3 prompts x 24 tokens, greedy, one seed; a broader prompt set would narrow the error bar",
+    "GPU run (lacesseapp/fikra-dspark-acceptance-t4) is still queued behind the Kaggle incident; it adds tok/s and c on T4"
+  ]
+}
