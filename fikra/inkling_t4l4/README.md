@@ -3,7 +3,22 @@
 Apache 2.0 harness for `thinkingmachines/Inkling-2-Mini` on consumer GPUs.
 Ships no weights.
 
-## Measured baseline, 2026-11-26
+## Measured result, 2x T4: 41.0 tok/s
+
+Our own Triton kernels, full 19.53 GB checkpoint, 48 layer calls per token,
+layer-split layout, greedy decode, 10 prompts / 4,476 steps:
+
+| Metric | Measured |
+|---|---|
+| Decode | **41.0 tok/s** (40.9 median, 21.2 ms/step) |
+| Quality vs fp16 | **+1.16%** perplexity, **98.1%** top-1 agreement |
+| DSpark speculation | token-identical to greedy, slower at the 70 W cap |
+
+Notebook, kernels and raw JSON:
+[`Fikra-API/inkling-2-mini-t4`](https://github.com/Fikra-API/inkling-2-mini-t4).
+The 60 tok/s T4 target is now 1.5x away, not 37x.
+
+## Measured baseline, 2026-11-26 (stock lanes, kept for comparison)
 
 Unsloth `UD-Q2_K_XL` GGUF (9.14 GB) through llama.cpp on Kaggle 2x Tesla T4
 (14911 MiB each, sm75, CUDA 13.0). Raw JSON in
@@ -14,9 +29,7 @@ Unsloth `UD-Q2_K_XL` GGUF (9.14 GB) through llama.cpp on Kaggle 2x Tesla T4
 | all layers on GPU | 35.5 | 15.7 | no, OOM reserving 12.9 GB |
 | 20 of 84 layers on GPU | 3.5 | 1.6 | yes |
 
-The 60 tok/s T4 target is therefore 37x away at the configuration that
-completes and 3.8x away at the one that OOMs. Both numbers are generation
-rates from llama.cpp's own perf line.
+These are the stock lanes, not our implementation.
 
 Why the stock lanes cannot do better here: Kaggle's image has no linkable
 `libcuda`, so llama.cpp's CUDA backend will not build there (the wheel route
@@ -49,9 +62,9 @@ so a token touches 48 layer-equivalents.
 
 `decode_budget.py` states the arithmetic the targets must beat. On T4 at 60%
 of peak bandwidth: as shipped 41.3 tok/s, fused core 52.3, fused plus 2x
-speculative acceptance 104.5. The measured 1.6 tok/s is far below the model's
-own roofline, which is the real finding: the gap is in the runtime and the
-quantisation path, not the hardware.
+speculative acceptance 104.5. The measured 41.0 tok/s lands within 1% of the
+as-shipped roofline, so the remaining headroom is the fused core (52.3) and
+better speculation acceptance (104.5).
 
 `residency_scale()` turns measured routing heatmaps into a multiplier on
 expert bytes, for planning which experts stay resident in 16 GB.

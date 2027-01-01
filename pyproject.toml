@@ -19,4 +19,4 @@ bench = ["torch>=2.3", "transformers>=4.44", "accelerate>=0.30"]
 packages = ["fikra"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "fikra"]

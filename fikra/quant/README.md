@@ -52,3 +52,6 @@ same code path for the others.
 The GPU kernels in `fikra/inkling_t4l4/` still know Inkling's shapes directly.
 Moving them onto `Format` + `Plan` is the next step, and it is what makes the
 same kernel usable on Qwen and on dense models without a fork.
+
+Inkling 2 Mini itself already runs end to end at 41.0 tok/s on 2x T4 through the
+Inkling-shaped path (see the repo README and `Fikra-API/inkling-2-mini-t4`).
